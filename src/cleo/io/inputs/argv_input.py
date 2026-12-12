@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import sys
 
+from contextlib import suppress
 from typing import TYPE_CHECKING
 from typing import Any
 
+from cleo.exceptions import CleoError
 from cleo.exceptions import CleoNoSuchOptionError
 from cleo.exceptions import CleoRuntimeError
 from cleo.io.inputs.input import Input
@@ -33,46 +35,27 @@ class ArgvInput(Input):
         except IndexError:
             self._script_name = None
 
-        self._tokens = argv
-        self._parsed: list[str] = []
+        self._set_tokens(argv)
 
         super().__init__(definition=definition)
 
     @property
     def first_argument(self) -> str | None:
-        is_option = False
+        if self._first_argument is not None or not self._parsed:
+            return self._first_argument
+        if not self._definition.has_argument(0):
+            return next((t for t in self._parsed if not t.startswith("-")), None)
 
-        for i, token in enumerate(self._tokens):
-            if token.startswith("-"):
-                if "=" in token or len(self._tokens) == (i + 1):
-                    continue
-
-                # If it's a long option, consider that
-                # everything after "--" is the option name.
-                # Otherwise, use the last character
-                # (if it's a short option set, only the last one
-                # can take a value with space separator).
-                name = token[2:] if token.startswith("--") else token[-1]
-
-                if not (name in self._options or self._definition.has_shortcut(name)):
-                    # noop
-                    continue
-
-                if name not in self._options:
-                    name = self._definition.shortcut_to_name(name)
-
-                if name in self._options and self._tokens[i + 1] == self._options[name]:
-                    is_option = True
-
-                continue
-
-            if is_option:
-                is_option = False
-                continue
-
-            return token
-
-        return None
+        # A command flag can interrupt binding before a global option. Use
+        # the same parser on the remaining tokens so known option values
+        # stay out of command lookup. Leave the original input untouched.
+        probe = ArgvInput([])
+        probe._definition = self._definition
+        probe._parsed = self._parsed.copy()
+        while probe._parsed and probe._first_argument is None:
+            with suppress(CleoError):
+                probe._parse_tokens()
+        return probe._first_argument
 
     @property
     def script_name(self) -> str | None:
@@ -136,11 +119,16 @@ class ArgvInput(Input):
 
     def _set_tokens(self, tokens: list[str]) -> None:
         self._tokens = tokens
+        self._parsed = tokens
+        self._first_argument: str | None = None
 
     def _parse(self) -> None:
-        parse_options = True
+        self._first_argument = None
         self._parsed = self._tokens[:]
+        self._parse_tokens()
 
+    def _parse_tokens(self) -> None:
+        parse_options = True
         try:
             token = self._parsed.pop(0)
         except IndexError:
@@ -210,6 +198,9 @@ class ArgvInput(Input):
             self._add_long_option(name, None)
 
     def _parse_argument(self, token: str) -> None:
+        if self._first_argument is None:
+            self._first_argument = token
+
         next_argument = len(self._arguments)
         last_argument = next_argument - 1
 

@@ -11,6 +11,9 @@ from cleo.application import Application
 from cleo.commands.command import Command
 from cleo.exceptions import CleoCommandNotFoundError
 from cleo.exceptions import CleoNamespaceNotFoundError
+from cleo.exceptions import CleoNoSuchOptionError
+from cleo.exceptions import CleoRuntimeError
+from cleo.helpers import option
 from cleo.io.io import IO
 from cleo.io.outputs.stream_output import StreamOutput
 from cleo.testers.application_tester import ApplicationTester
@@ -260,6 +263,84 @@ def test_run_runs_the_list_command_without_arguments(tester: ApplicationTester) 
     assert tester.io.fetch_output() == FIXTURES_PATH.joinpath(
         "application_run1.txt"
     ).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("args", "multiple"), [("--target afoobar", True), ("-t afoobar -t other", False)]
+)
+def test_global_option_value_does_not_run_a_command(
+    tester: ApplicationTester, args: str, multiple: bool
+) -> None:
+    tester.application.add(FooCommand())
+    tester.application.definition.add_option(
+        option("target", "t", flag=False, multiple=multiple)
+    )
+
+    assert tester.execute(args) == 0
+    assert "Usage:" in tester.io.fetch_output()
+
+
+@pytest.fixture()
+def target_commands(tester: ApplicationTester) -> ApplicationTester:
+    class RecordingCommand(Command):
+        def handle(self) -> int:
+            values = ",".join(self.option("target")) or "-"
+            self.line(f"{self.name} {self.argument('command')} {values}")
+            return 0
+
+    for name in ("ship", "show"):
+        command = RecordingCommand()
+        command.name = name
+        command.definition.add_option(option("local", "l"))
+        command.definition.add_option(option("kind", "k", flag=False))
+        tester.application.add(command)
+    tester.application.definition.add_option(
+        option("target", "t", flag=False, multiple=True)
+    )
+    return tester
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        ("--local --target ship show", "show show ship"),
+        ("-l -t ship -t other show", "show show ship,other"),
+        ("--target show --local ship", "ship ship show"),
+        ("--local --target docs -- show", "show show docs"),
+    ],
+)
+def test_command_flag_with_global_option(
+    target_commands: ApplicationTester, args: str, expected: str
+) -> None:
+    assert target_commands.execute(args) == 0
+    assert target_commands.io.fetch_output() == expected + "\n"
+
+
+def test_command_flag_and_global_value_without_command(
+    target_commands: ApplicationTester,
+) -> None:
+    with pytest.raises(CleoNoSuchOptionError, match="--local"):
+        target_commands.execute("--local --target ship")
+    assert target_commands.io.fetch_output() == ""
+
+
+@pytest.mark.parametrize(
+    ("args", "error", "message"),
+    [
+        ("-lt ship", CleoRuntimeError, 'The option "l" does not exist'),
+        (
+            "--kind ship show",
+            CleoNoSuchOptionError,
+            'The option "--kind" does not exist',
+        ),
+    ],
+)
+def test_command_name_consumed_as_an_option_value(
+    target_commands: ApplicationTester, args: str, error: type[Exception], message: str
+) -> None:
+    with pytest.raises(error, match=message):
+        target_commands.execute(args)
+    assert target_commands.io.fetch_output() == ""
 
 
 def test_run_runs_help_command_if_required(tester: ApplicationTester) -> None:
