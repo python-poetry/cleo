@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import sys
 
+from contextlib import suppress
 from typing import TYPE_CHECKING
 from typing import Any
 
+from cleo.exceptions import CleoError
 from cleo.exceptions import CleoNoSuchOptionError
 from cleo.exceptions import CleoRuntimeError
 from cleo.io.inputs.input import Input
@@ -39,12 +41,21 @@ class ArgvInput(Input):
 
     @property
     def first_argument(self) -> str | None:
-        if self._first_argument is not None:
+        if self._first_argument is not None or not self._parsed:
             return self._first_argument
+        if not self._definition.has_argument(0):
+            return next((t for t in self._parsed if not t.startswith("-")), None)
 
-        # Before binding, or if an unknown option interrupted parsing,
-        # look only at tokens the parser has not consumed.
-        return next((t for t in self._parsed if not t.startswith("-")), None)
+        # A command flag can interrupt binding before a global option. Use
+        # the same parser on the remaining tokens so known option values
+        # stay out of command lookup. Leave the original input untouched.
+        probe = ArgvInput([])
+        probe._definition = self._definition
+        probe._parsed = self._parsed.copy()
+        while probe._parsed and probe._first_argument is None:
+            with suppress(CleoError):
+                probe._parse_tokens()
+        return probe._first_argument
 
     @property
     def script_name(self) -> str | None:
@@ -112,10 +123,12 @@ class ArgvInput(Input):
         self._first_argument: str | None = None
 
     def _parse(self) -> None:
-        parse_options = True
         self._first_argument = None
         self._parsed = self._tokens[:]
+        self._parse_tokens()
 
+    def _parse_tokens(self) -> None:
+        parse_options = True
         try:
             token = self._parsed.pop(0)
         except IndexError:

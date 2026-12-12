@@ -36,12 +36,20 @@ def test_first_argument_skips_repeated_option_values() -> None:
 
 
 def test_first_argument_after_partial_binding() -> None:
-    args = ArgvInput(["cli.py", "--target", "first", "--unknown", "run"])
+    args = ArgvInput(
+        ["cli.py", "--target", "first", "--unknown", "-t", "second", "run"]
+    )
     target = Option("--target", "-t", flag=False, requires_value=True, is_list=True)
 
     with pytest.raises(CleoNoSuchOptionError):
         args.bind(Definition([target, Argument("command")]))
     assert args.first_argument == "run"
+    assert args.first_argument == "run"
+    assert args.option("target") == ["first"]
+
+    args.bind(Definition([target, Option("--unknown"), Argument("command")]))
+    assert args.argument("command") == "run"
+    assert args.option("target") == ["first", "second"]
 
 
 def test_it_uses_argv_by_default(argv: Iterator[None]) -> None:
