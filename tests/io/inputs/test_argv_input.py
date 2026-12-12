@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from cleo.exceptions import CleoNoSuchOptionError
 from cleo.io.inputs.argument import Argument
 from cleo.io.inputs.argv_input import ArgvInput
 from cleo.io.inputs.definition import Definition
@@ -23,6 +24,24 @@ def argv() -> Iterator[None]:
     yield
 
     sys.argv = original
+
+
+def test_first_argument_skips_repeated_option_values() -> None:
+    args = ArgvInput(["cli.py", "--target", "first", "-t", "second", "run"])
+    assert args.first_argument == "first"
+
+    target = Option("--target", "-t", flag=False, requires_value=True, is_list=True)
+    args.bind(Definition([target, Argument("command")]))
+    assert args.first_argument == "run"
+
+
+def test_first_argument_after_partial_binding() -> None:
+    args = ArgvInput(["cli.py", "--target", "first", "--unknown", "run"])
+    target = Option("--target", "-t", flag=False, requires_value=True, is_list=True)
+
+    with pytest.raises(CleoNoSuchOptionError):
+        args.bind(Definition([target, Argument("command")]))
+    assert args.first_argument == "run"
 
 
 def test_it_uses_argv_by_default(argv: Iterator[None]) -> None:

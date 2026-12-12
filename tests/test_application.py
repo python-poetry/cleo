@@ -11,6 +11,7 @@ from cleo.application import Application
 from cleo.commands.command import Command
 from cleo.exceptions import CleoCommandNotFoundError
 from cleo.exceptions import CleoNamespaceNotFoundError
+from cleo.helpers import option
 from cleo.io.io import IO
 from cleo.io.outputs.stream_output import StreamOutput
 from cleo.testers.application_tester import ApplicationTester
@@ -260,6 +261,21 @@ def test_run_runs_the_list_command_without_arguments(tester: ApplicationTester) 
     assert tester.io.fetch_output() == FIXTURES_PATH.joinpath(
         "application_run1.txt"
     ).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("args", "multiple"), [("--target afoobar", True), ("-t afoobar -t other", False)]
+)
+def test_global_option_value_does_not_run_a_command(
+    tester: ApplicationTester, args: str, multiple: bool
+) -> None:
+    tester.application.add(FooCommand())
+    tester.application.definition.add_option(
+        option("target", "t", flag=False, multiple=multiple)
+    )
+
+    assert tester.execute(args) == 0
+    assert "Usage:" in tester.io.fetch_output()
 
 
 def test_run_runs_help_command_if_required(tester: ApplicationTester) -> None:
