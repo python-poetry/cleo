@@ -13,7 +13,11 @@ class Inspector:
         self._outer_frames = None
         self._inner_frames = None
         self._previous_exception = (
-            None if exception.__suppress_context__ else exception.__context__
+            exception.__cause__
+            if exception.__cause__ is not None
+            else None
+            if exception.__suppress_context__
+            else exception.__context__
         )
 
     @property
