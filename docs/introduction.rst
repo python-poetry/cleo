@@ -7,16 +7,18 @@ create ``greet_command.py`` and add the following to it:
 .. code-block:: python
 
     from cleo.commands.command import Command
+    from cleo.helpers import argument, option
 
 
     class GreetCommand(Command):
-        """
-        Greets someone
-
-        greet
-            {name? : Who do you want to greet?}
-            {--y|yell : If set, the task will yell in uppercase letters}
-        """
+        name = "greet"
+        description = "Greets someone"
+        arguments = [
+            argument("name", description="Who do you want to greet?", optional=True)
+        ]
+        options = [
+            option("yell", "y", description="Print the greeting in uppercase", flag=True)
+        ]
 
         def handle(self):
             name = self.argument('name')
@@ -32,7 +34,7 @@ create ``greet_command.py`` and add the following to it:
             self.line(text)
 
 
-You also need to create the file to run at the command line which creates
+You also need to create ``application.py`` to run at the command line. It creates
 an ``Application`` and adds commands to it:
 
 .. code-block:: python
@@ -72,35 +74,17 @@ This prints:
 
     HELLO JOHN
 
-As you may have already seen, Cleo uses the command docstring to determine
-the command definition.
-The docstring must be in the following form :
+Cleo uses the ``name`` attribute to register the command and ``description``
+to summarize it in the command list. Define positional arguments and options
+in the ``arguments`` and ``options`` lists using the helpers from ``cleo.helpers``.
 
-.. code-block:: python
+Here, ``optional=True`` lets you omit the name, and ``-y`` is the short form
+of the ``--yell`` flag:
 
-    """
-    Command description
+.. code-block:: bash
 
-    Command signature
-    """
-
-The signature being in the following form:
-
-.. code-block:: python
-
-    """
-    command:name {argument : Argument description} {--option : Option description}
-    """
-
-The signature can span multiple lines.
-
-.. code-block:: python
-
-    """
-    command:name
-        {argument : Argument description}
-        {--option : Option description}
-    """
+    $ python application.py greet -y
+    HELLO
 
 Coloring the Output
 ===================
