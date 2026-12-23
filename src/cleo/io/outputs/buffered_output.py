@@ -30,7 +30,7 @@ class BufferedOutput(Output):
         Empties the buffer and returns its content.
         """
         content = self._buffer.getvalue()
-        self._buffer = StringIO()
+        self.clear()
 
         return content
 
@@ -38,7 +38,9 @@ class BufferedOutput(Output):
         """
         Empties the buffer.
         """
-        self._buffer = StringIO()
+        # Existing sections share this stream.
+        self._buffer.seek(0)
+        self._buffer.truncate()
 
     def supports_utf8(self) -> bool:
         return self._supports_utf8
