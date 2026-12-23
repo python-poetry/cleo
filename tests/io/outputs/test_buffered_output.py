@@ -6,7 +6,10 @@ from cleo.io.outputs.buffered_output import BufferedOutput
 
 
 @pytest.mark.parametrize("reset", ["fetch", "clear"])
-def test_existing_section_writes_to_buffer_after_reset(reset: str) -> None:
+def test_existing_section_writes_to_buffer_after_reset(
+    reset: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NO_COLOR", "1")
     output = BufferedOutput()
     section = output.section()
     section.write_line("before")
