@@ -7,6 +7,8 @@ from cleo.application import Application
 from cleo.commands.command import Command
 from cleo.helpers import argument
 from cleo.testers.command_tester import CommandTester
+from cleo.ui.table_cell import TableCell
+from cleo.ui.table_separator import TableSeparator
 from tests.fixtures.inherited_command import ChildCommand
 from tests.fixtures.signature_command import SignatureCommand
 
@@ -87,3 +89,18 @@ def test_explicit_multiple_argument() -> None:
     tester.execute("1 2 3")
 
     assert tester.io.fetch_output() == "1,2,3\n"
+
+
+def test_table_helpers_documented_in_table_docs() -> None:
+    # docs/helpers/table.rst builds rows with `self.table_separator()` and
+    # `self.table_cell(value, colspan=...)`.
+    command = Command()
+
+    separator = command.table_separator()
+    cell = command.table_cell("This value spans 3 columns.", colspan=3, rowspan=2)
+
+    assert isinstance(separator, TableSeparator)
+    assert isinstance(cell, TableCell)
+    assert cell == "This value spans 3 columns."
+    assert cell.colspan == 3
+    assert cell.rowspan == 2

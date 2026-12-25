@@ -13,6 +13,7 @@ from cleo.io.inputs.definition import Definition
 from cleo.io.inputs.string_input import StringInput
 from cleo.io.null_io import NullIO
 from cleo.io.outputs.output import Verbosity
+from cleo.ui.table_cell import TableCell
 from cleo.ui.table_separator import TableSeparator
 
 
@@ -306,6 +307,13 @@ class Command:
             table.set_rows(rows)
 
         return table
+
+    def table_cell(self, value: str = "", **options: Any) -> TableCell:
+        """
+        Return a TableCell instance.
+        """
+
+        return TableCell(value, **options)
 
     def table_separator(self) -> TableSeparator:
         """
