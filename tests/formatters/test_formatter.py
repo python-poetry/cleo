@@ -86,6 +86,8 @@ def test_format_and_wrap(text: str, width: int, expected: str) -> None:
 @pytest.mark.parametrize(
     ["text", "width", "expected"],
     [
+        ("ab\nc<info>defg</info>", 4, "ab\ncdef\ng"),
+        ("abc\nde<info>fgh</info>", 4, "abc\ndefg\nh"),
         ("foo<error>bar</error> baz", 2, "fo\nob\nar\nba\nz"),
         (
             "pre <error>foo bar baz</error> post",
