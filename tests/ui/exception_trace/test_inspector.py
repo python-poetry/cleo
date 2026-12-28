@@ -48,3 +48,45 @@ def test_inspector_with_recursive_exception() -> None:
         assert inspector.exception_message == "maximum recursion depth exceeded"
         assert len(inspector.frames) > 0
         assert len(inspector.frames) > len(inspector.frames.compact())
+
+
+def test_inspector_with_explicit_cause() -> None:
+    try:
+        try:
+            raise ValueError("root cause")
+        except ValueError as cause:
+            raise RuntimeError("wrapper") from cause
+    except RuntimeError as e:
+        inspector = Inspector(e)
+
+        assert inspector.has_previous_exception()
+        assert inspector.previous_exception is e.__cause__
+        assert isinstance(inspector.previous_exception, ValueError)
+        assert str(inspector.previous_exception) == "root cause"
+
+
+def test_inspector_prefers_explicit_cause_over_context() -> None:
+    explicit_cause = TypeError("explicit cause")
+    try:
+        try:
+            raise KeyError("implicit context")
+        except KeyError:
+            raise RuntimeError("wrapper") from explicit_cause
+    except RuntimeError as e:
+        inspector = Inspector(e)
+
+        assert inspector.has_previous_exception()
+        assert inspector.previous_exception is explicit_cause
+
+
+def test_inspector_with_suppressed_context() -> None:
+    try:
+        try:
+            raise ValueError("suppressed")
+        except ValueError:
+            raise RuntimeError("wrapper") from None
+    except RuntimeError as e:
+        inspector = Inspector(e)
+
+        assert not inspector.has_previous_exception()
+        assert inspector.previous_exception is None

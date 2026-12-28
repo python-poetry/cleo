@@ -394,3 +394,112 @@ def test_render_with_suppressed_context() -> None:
         {lineno + 1}│ 
 """
     assert expected == io.fetch_output()
+
+
+def test_render_with_explicit_cause() -> None:
+    io = BufferedIO()
+
+    try:
+        try:
+            raise ValueError("Root cause error.")
+        except ValueError as cause:
+            raise RuntimeError("Outer wrapper error.") from cause
+    except RuntimeError as exc:
+        ExceptionTrace(exc).render(io)
+
+    output = io.fetch_output()
+    assert "\n  ValueError\n\n  Root cause error.\n" in output
+    assert "The following error occurred when trying to handle this error:" in output
+    assert "\n  RuntimeError\n\n  Outer wrapper error.\n" in output
+    assert output.index("\n  ValueError\n\n  Root cause error.\n") < output.index(
+        "\n  RuntimeError\n\n  Outer wrapper error.\n"
+    )
+
+
+def test_render_with_unraised_explicit_cause_omits_dangling_header() -> None:
+    io = BufferedIO()
+
+    try:
+        raise RuntimeError("Outer wrapper error.") from ValueError("Never raised.")
+    except RuntimeError as exc:
+        ExceptionTrace(exc).render(io)
+
+    output = io.fetch_output()
+    assert "\n  RuntimeError\n\n  Outer wrapper error.\n" in output
+    assert (
+        "The following error occurred when trying to handle this error:" not in output
+    )
+
+
+def test_render_with_cyclic_cause_does_not_recurse() -> None:
+    io = BufferedIO()
+
+    try:
+        try:
+            raise ValueError("Self-referencing error.")
+        except ValueError as cause:
+            raise cause from cause
+    except ValueError as exc:
+        ExceptionTrace(exc).render(io)
+
+    output = io.fetch_output()
+    assert output.count("\n  ValueError\n\n  Self-referencing error.\n") == 1
+    assert (
+        "The following error occurred when trying to handle this error:" not in output
+    )
+
+
+def test_render_traverses_past_unraised_intermediate_cause() -> None:
+    io = BufferedIO()
+
+    try:
+        try:
+            raise ValueError("Root cause error.")
+        except ValueError as root:
+            middle = TypeError("Unraised middle error.")
+            middle.__cause__ = root
+            raise RuntimeError("Outer wrapper error.") from middle
+    except RuntimeError as exc:
+        ExceptionTrace(exc).render(io)
+
+    output = io.fetch_output()
+    assert "\n  ValueError\n\n  Root cause error.\n" in output
+    assert "\n  TypeError\n\n  Unraised middle error.\n" not in output
+    assert (
+        output.count("The following error occurred when trying to handle this error:")
+        == 1
+    )
+    assert "\n  RuntimeError\n\n  Outer wrapper error.\n" in output
+    assert output.index("\n  ValueError\n\n  Root cause error.\n") < output.index(
+        "\n  RuntimeError\n\n  Outer wrapper error.\n"
+    )
+
+
+def test_render_deep_exception_chain_does_not_hit_recursion_limit() -> None:
+    import sys
+
+    depth = sys.getrecursionlimit() + 50
+    try:
+        raise ValueError("Deep root error.")
+    except ValueError as root:
+        chain: BaseException = root
+        for i in range(depth):
+            nxt = RuntimeError(f"Link {i}").with_traceback(root.__traceback__)
+            nxt.__cause__ = chain
+            chain = nxt
+        try:
+            raise RuntimeError("Deep outer error.") from chain
+        except RuntimeError as outer:
+            io = BufferedIO()
+            ExceptionTrace(outer).render(io)
+
+    output = io.fetch_output()
+    assert "\n  ValueError\n\n  Deep root error.\n" in output
+    assert "\n  RuntimeError\n\n  Deep outer error.\n" in output
+    assert (
+        output.count("The following error occurred when trying to handle this error:")
+        == depth + 1
+    )
+    assert output.index("\n  ValueError\n\n  Deep root error.\n") < output.index(
+        "\n  RuntimeError\n\n  Deep outer error.\n"
+    )

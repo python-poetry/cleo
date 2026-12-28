@@ -245,33 +245,42 @@ class ExceptionTrace:
         else:
             self._render_exception(io, self._exception)
 
-    def _render_exception(self, io: IO | Output, exception: BaseException) -> None:
+    def _render_exception(
+        self,
+        io: IO | Output,
+        exception: BaseException,
+    ) -> None:
         from cleo.ui.exception_trace.inspector import Inspector
 
-        inspector = Inspector(exception)
-        if not inspector.frames:
-            return
+        inspectors: list[Inspector] = []
+        seen: set[int] = set()
+        current: BaseException | None = exception
+        while current is not None and id(current) not in seen:
+            seen.add(id(current))
+            inspector = Inspector(current)
+            if inspector.frames:
+                inspectors.append(inspector)
+            current = inspector.previous_exception
 
-        if inspector.has_previous_exception():
-            assert inspector.previous_exception is not None  # make mypy happy
-            self._render_exception(io, inspector.previous_exception)
+        for index, inspector in enumerate(reversed(inspectors)):
+            if index > 0:
+                io.write_line("")
+                io.write_line(
+                    "The following error occurred when trying to handle this error:"
+                )
+                io.write_line("")
+
+            self._render_trace(io, inspector.frames)
+
+            self._render_line(io, f"<error>{inspector.exception_name}</error>", True)
             io.write_line("")
-            io.write_line(
-                "The following error occurred when trying to handle this error:"
+            exception_message = (
+                Formatter().format(inspector.exception_message).replace("\n", "\n  ")
             )
-            io.write_line("")
+            self._render_line(io, f"<b>{exception_message}</b>")
 
-        self._render_trace(io, inspector.frames)
-
-        self._render_line(io, f"<error>{inspector.exception_name}</error>", True)
-        io.write_line("")
-        exception_message = (
-            Formatter().format(inspector.exception_message).replace("\n", "\n  ")
-        )
-        self._render_line(io, f"<b>{exception_message}</b>")
-
-        current_frame = inspector.frames[-1]
-        self._render_snippet(io, current_frame)
+            current_frame = inspector.frames[-1]
+            self._render_snippet(io, current_frame)
 
     def _render_snippet(self, io: IO | Output, frame: Frame) -> None:
         self._render_line(
