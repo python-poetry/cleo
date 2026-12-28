@@ -355,12 +355,26 @@ class Application:
 
         input_definition.set_options(definition.options)
 
-        # Errors must be ignored, full binding/validation
-        # happens later when the command is known.
-        with suppress(CleoError):
-            # Makes ArgvInput.first_argument() able to
-            # distinguish an option from an argument.
+        try:
             io.input.bind(input_definition)
+        except CleoError:
+            # A command-local option can interrupt binding before any positional
+            # argument. Never run a candidate that would consume its own name
+            # as an option value. Different commands can assign different
+            # meanings to the same option, so do not guess a replacement.
+            if (
+                isinstance(io.input, ArgvInput)
+                and not self._single_command
+                and not io.input.arguments.get("command")
+            ):
+                candidate = io.input.first_argument
+                if candidate and self.has(candidate):
+                    input_definition.add_options(self.get(candidate).definition.options)
+                    probe = ArgvInput(["", *io.input._tokens])
+                    with suppress(CleoError):
+                        probe.bind(input_definition)
+                    if probe.first_argument != candidate:
+                        raise
 
         name = self._get_command_name(io)
         if io.input.has_parameter_option(["--help", "-h"], True):
