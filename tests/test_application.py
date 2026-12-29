@@ -358,6 +358,28 @@ def test_run_with_input() -> None:
     assert tester.io.fetch_output() == "Hello world!\n"
 
 
+@pytest.mark.parametrize(
+    ("argv", "missing"),
+    [
+        ("foo bar bza unrelated", "foo bar bza"),
+        ("foo abr unrelated", "foo abr"),
+        ("unknown unrelated", "unknown"),
+    ],
+)
+def test_run_reports_unknown_subcommand(
+    tester: ApplicationTester, argv: str, missing: str
+) -> None:
+    tester.application.add(FooSubNamespaced1Command())
+
+    with pytest.raises(CleoCommandNotFoundError) as exc_info:
+        tester.execute(argv)
+
+    message = str(exc_info.value)
+    assert message.splitlines()[0] == f'The command "{missing}" does not exist.'
+    if missing.startswith("foo "):
+        assert "foo bar baz" in message
+
+
 def test_run_namespaced_with_input() -> None:
     app = Application()
     command = FooSubNamespaced3Command()
