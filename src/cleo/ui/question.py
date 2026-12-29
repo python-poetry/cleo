@@ -98,7 +98,7 @@ class Question:
                     if not self._hidden_fallback:
                         raise
 
-            if not ret:
+            if ret is None:
                 ret = self._read_from_input(io)
         else:
             ret = self._autocomplete(io)
@@ -259,7 +259,7 @@ class Question:
         """
         ret = io.read_line(4096)
 
-        if not ret:
+        if ret is None:
             raise RuntimeError("Aborted")
 
         return ret.strip()
