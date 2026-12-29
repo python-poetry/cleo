@@ -188,10 +188,11 @@ class Formatter:
             text = "\n" + text
 
         lines = text.split("\n")
-        for line in lines:
-            current_line_length += len(line)
-            if current_line_length >= width:
-                current_line_length = 0
+        if len(lines) > 1:
+            current_line_length = 0
+        current_line_length += len(lines[-1])
+        if current_line_length >= width:
+            current_line_length = 0
 
         if self.is_decorated():
             apply = self._style_stack.current.apply
