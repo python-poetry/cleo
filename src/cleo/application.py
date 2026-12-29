@@ -258,6 +258,9 @@ class Application:
         if self.has(name):
             return self.get(name)
 
+        raise CleoCommandNotFoundError(name, self._visible_command_names())
+
+    def _visible_command_names(self) -> list[str]:
         all_commands = []
         if self._command_loader:
             all_commands += self._command_loader.names
@@ -266,7 +269,7 @@ class Application:
             name for name, command in self._commands.items() if not command.hidden
         ]
 
-        raise CleoCommandNotFoundError(name, all_commands)
+        return all_commands
 
     def all(self, namespace: str | None = None) -> dict[str, Command]:
         self._init()
@@ -594,6 +597,15 @@ class Application:
             for candidate in reversed(candidates):
                 if self.has(candidate):
                     return candidate
+
+            # Report the first unknown token after the longest known namespace,
+            # without including the remaining command arguments.
+            if len(candidates) > 1:
+                command_names = self._visible_command_names()
+                for index in range(len(candidates) - 1, 0, -1):
+                    prefix = candidates[index - 1] + " "
+                    if any(name.startswith(prefix) for name in command_names):
+                        return candidates[index]
 
         return io.input.first_argument
 
