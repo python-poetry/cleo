@@ -35,7 +35,7 @@ class StreamOutput(Output):
         self._supports_utf8 = self._get_utf8_support_info()
         super().__init__(
             verbosity=verbosity,
-            decorated=decorated or self._has_color_support(),
+            decorated=decorated if decorated is not None else self._has_color_support(),
             formatter=formatter,
         )
 
