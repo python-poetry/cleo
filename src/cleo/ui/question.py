@@ -259,7 +259,7 @@ class Question:
         """
         ret = io.read_line(4096)
 
-        if ret is None:
+        if not ret:
             raise RuntimeError("Aborted")
 
         return ret.strip()
