@@ -12,6 +12,8 @@ from cleo.ui.question import Question
 
 
 if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
+
     from cleo.io.buffered_io import BufferedIO
 
 
@@ -47,6 +49,30 @@ def test_ask_hidden_response(io: BufferedIO) -> None:
 
     assert question.ask(io) == "8AM"
     assert io.fetch_error() == "What time is it? "
+
+
+@pytest.mark.parametrize(("response", "expected"), [("", "2PM"), ("8AM", "8AM")])
+def test_ask_hidden_response_does_not_read_input(
+    io: BufferedIO, mocker: MockerFixture, response: str, expected: str
+) -> None:
+    question = Question("What time is it?", "2PM")
+    question.hide()
+    io.set_user_input("unexpected\n")
+    mocker.patch("cleo.ui.question.getpass.getpass", return_value=response)
+
+    assert question.ask(io) == expected
+    assert io.read_line() == "unexpected\n"
+
+
+def test_ask_hidden_response_falls_back_on_error(
+    io: BufferedIO, mocker: MockerFixture
+) -> None:
+    question = Question("What time is it?", "2PM")
+    question.hide()
+    io.set_user_input("8AM\n")
+    mocker.patch("cleo.ui.question.getpass.getpass", side_effect=RuntimeError)
+
+    assert question.ask(io) == "8AM"
 
 
 def test_ask_and_validate(io: BufferedIO) -> None:
