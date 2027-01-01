@@ -507,3 +507,19 @@ def test_min_and_max_seconds_between_redraws(
     expected = generate_output(output)
 
     assert expected == ansi_io.fetch_error()
+
+
+def test_exact_percent_boundary(ansi_bar: ProgressBar, ansi_io: BufferedIO) -> None:
+    ansi_bar.set_format("%percent%%")
+    ansi_bar.start(100)
+    ansi_bar.advance(29)
+
+    assert ansi_io.fetch_error() == generate_output(["0%", "29%"])
+
+
+def test_exact_bar_boundary(ansi_bar: ProgressBar) -> None:
+    ansi_bar.set_bar_width(49)
+    ansi_bar.start(49)
+    ansi_bar.advance()
+
+    assert ansi_bar.bar_offset == 1
