@@ -58,7 +58,7 @@ types = [
 ]
 test = [
     "pytest >= 8.3.5",
-    "pytest-cov >= 7.0",
+    "pytest-cov >= 7.1.0",
     "pytest-mock >= 3.8.2",
 ]
 docs = [
