@@ -20,6 +20,15 @@ Validator = Callable[[str], Any]
 Normalizer = Callable[[str], Any]
 
 
+class _EndOfInputError(RuntimeError):
+    """
+    Raised when the input ends before the question is answered.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("Aborted")
+
+
 class Question:
     """
     A question that will be asked in a Console.
@@ -94,6 +103,8 @@ class Question:
             if self.is_hidden():
                 try:
                     ret = self._get_hidden_response(io)
+                except EOFError as e:
+                    raise _EndOfInputError from e
                 except RuntimeError:
                     if not self._hidden_fallback:
                         raise
@@ -146,6 +157,9 @@ class Question:
             # Read a keypress
             while True:
                 c = io.read(1)
+
+                if not c:
+                    raise _EndOfInputError
 
                 # Backspace character
                 if c == "\177":
@@ -244,6 +258,9 @@ class Question:
 
             try:
                 return self._validator(interviewer())
+            except _EndOfInputError:
+                # There is nothing left to read, so asking again cannot succeed.
+                raise
             except Exception as e:  # noqa: BLE001
                 error = e
 
@@ -260,7 +277,7 @@ class Question:
         ret = io.read_line(4096)
 
         if not ret:
-            raise RuntimeError("Aborted")
+            raise _EndOfInputError
 
         return ret.strip()
 

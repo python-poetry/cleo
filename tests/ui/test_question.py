@@ -12,6 +12,8 @@ from cleo.ui.question import Question
 
 
 if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
+
     from cleo.io.buffered_io import BufferedIO
 
 
@@ -23,6 +25,9 @@ def has_tty_available() -> bool:
 
 
 TTY_AVAILABLE = has_tty_available()
+
+# Not an `Exception`, so it ends the test instead of being retried by the question.
+ASKED_AGAIN = pytest.fail.Exception("The question was asked again.")
 
 
 def test_ask(io: BufferedIO) -> None:
@@ -72,6 +77,64 @@ def test_ask_and_validate(io: BufferedIO) -> None:
         question.ask(io)
 
     assert str(e.value) == error
+
+
+@pytest.mark.parametrize("attempts", [None, 3])
+def test_ask_aborts_at_end_of_input(
+    io: BufferedIO, mocker: MockerFixture, attempts: int | None
+) -> None:
+    mocker.patch.object(io, "read_line", side_effect=["", ASKED_AGAIN])
+
+    question = Question("What time is it?", "2PM")
+    question.set_max_attempts(attempts)
+
+    with pytest.raises(RuntimeError, match="Aborted"):
+        question.ask(io)
+
+    assert io.fetch_error() == "What time is it? "
+
+
+def test_ask_aborts_at_end_of_input_after_invalid_answer(
+    io: BufferedIO, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(io, "read_line", side_effect=["soon\n", "", ASKED_AGAIN])
+
+    question = Question("How many?")
+    question.set_validator(int)
+
+    with pytest.raises(RuntimeError, match="Aborted"):
+        question.ask(io)
+
+    assert io.fetch_error().count("How many? ") == 2
+
+
+def test_ask_hidden_response_aborts_at_end_of_input(
+    io: BufferedIO, mocker: MockerFixture
+) -> None:
+    mocker.patch("getpass.getpass", side_effect=[EOFError, ASKED_AGAIN])
+
+    question = Question("What is the password?")
+    question.hide()
+
+    with pytest.raises(RuntimeError, match="Aborted"):
+        question.ask(io)
+
+
+def test_autocomplete_aborts_at_end_of_input(
+    io: BufferedIO, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(Question, "_has_stty_available", return_value=True)
+    mocker.patch("subprocess.check_output", return_value=b"mode\n")
+    restore_stty = mocker.patch("subprocess.call")
+    mocker.patch.object(io, "read", side_effect=["", ASKED_AGAIN])
+
+    question = Question("What color?")
+    question.set_autocomplete_values(["white", "black"])
+
+    with pytest.raises(RuntimeError, match="Aborted"):
+        question.ask(io)
+
+    restore_stty.assert_called_once_with(["stty", "mode"])
 
 
 def test_no_interaction(io: BufferedIO) -> None:
