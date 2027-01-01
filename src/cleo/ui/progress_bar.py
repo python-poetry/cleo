@@ -341,7 +341,7 @@ class ProgressBar(Component):
     @property
     def bar_offset(self) -> int:
         if self._max:
-            return math.floor(self._percent * self.bar_width)
+            return self._step * self.bar_width // self._max
         if self.redraw_freq is None:
             return math.floor(
                 (min(5, self.bar_width // 15) * self._write_count) % self.bar_width
@@ -401,7 +401,7 @@ class ProgressBar(Component):
         return self._max
 
     def _formatter_percent(self) -> int:
-        return math.floor(self._percent * 100)
+        return self._step * 100 // self._max if self._max else 0
 
     def _build_line(self) -> str:
         regex = re.compile(r"(?i)%([a-z\-_]+)(?::([^%]+))?%")
