@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from typing import TYPE_CHECKING
 
 import pytest
@@ -10,6 +12,8 @@ from cleo.ui.progress_bar import ProgressBar
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from pytest_mock import MockerFixture
 
     from cleo.io.buffered_io import BufferedIO
 
@@ -179,6 +183,20 @@ def test_customizations(ansi_io: BufferedIO) -> None:
     expected = generate_output(output)
 
     assert expected == ansi_io.fetch_error()
+
+
+@pytest.mark.parametrize("label", ["Working:", "Working some more:"])
+def test_unbounded_bar_with_label_wider_than_terminal(
+    io: BufferedIO, mocker: MockerFixture, label: str
+) -> None:
+    mocker.patch.dict(os.environ, {"COLUMNS": "8"}, clear=False)
+
+    bar = ProgressBar(io, min_seconds_between_redraws=0)
+    bar.set_format(f"{label}%bar%")
+    bar.start()
+
+    assert bar.bar_width == 0
+    assert io.fetch_error() == label
 
 
 def test_display_without_start(ansi_io: BufferedIO) -> None:

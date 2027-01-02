@@ -340,6 +340,9 @@ class ProgressBar(Component):
 
     @property
     def bar_offset(self) -> int:
+        if self.bar_width <= 0:
+            return 0
+
         if self._max:
             return math.floor(self._percent * self.bar_width)
         if self.redraw_freq is None:
@@ -349,6 +352,9 @@ class ProgressBar(Component):
         return math.floor(self._step % self.bar_width)
 
     def _formatter_bar(self) -> str:
+        if self.bar_width <= 0:
+            return ""
+
         complete_bars = self.bar_offset
 
         display = self.get_bar_character() * int(complete_bars)
@@ -421,6 +427,6 @@ class ProgressBar(Component):
         if lines_width <= terminal_width:
             return line
 
-        self.set_bar_width(self.bar_width - lines_width + terminal_width)
+        self.set_bar_width(max(0, self.bar_width - lines_width + terminal_width))
 
         return regex.sub(self._overwrite_callback, self._format)
